@@ -13,12 +13,20 @@ if (-not (Test-Path (Join-Path $venvDir "Scripts\python.exe"))) {
 }
 $python = Join-Path $venvDir "Scripts\python.exe"
 & $python -m pip install --upgrade pip
+if ($LASTEXITCODE -ne 0) { throw "Could not update pip in the build environment." }
 & $python -m pip install pyinstaller==6.22.3 pystray==0.19.5 pillow==13.0.0
+if ($LASTEXITCODE -ne 0) { throw "Could not install the Windows receiver build dependencies." }
+$iconPath = Join-Path $receiverDir "assets\ghostboard.ico"
+& $python (Join-Path $receiverDir "create_icon.py")
+if ($LASTEXITCODE -ne 0) { throw "Could not generate the GhostBoard icon." }
 & $python -m PyInstaller --noconfirm --clean --onefile --windowed `
-    --name GhostBoardReceiver `
+    --name GhostBoardReceiver-v2 `
+    --icon $iconPath `
+    --add-data "$iconPath;assets" `
     --collect-all pystray --collect-all PIL `
     --specpath $workDir `
     --distpath $releaseDir `
     --workpath $workDir `
     (Join-Path $receiverDir "tray_app.py")
-Write-Host "Built: $(Join-Path $releaseDir 'GhostBoardReceiver.exe')"
+if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed to build the receiver." }
+Write-Host "Built: $(Join-Path $releaseDir 'GhostBoardReceiver-v2.exe')"

@@ -39,7 +39,7 @@ Built for the couch, the bed, or anywhere you want to control your PC without re
 
 ### Wi-Fi / LAN on Windows
 
-1. Copy and open [GhostBoardReceiver.exe](release/GhostBoardReceiver.exe) on the PC. It runs from the tray without installing Python.
+1. Copy and open [GhostBoardReceiver-v2.exe](release/GhostBoardReceiver-v2.exe) on the PC. It runs without installing Python.
 2. Open its tray menu → **Show connection details** to see the PC's local IP and six-digit PIN.
 3. In GhostBoard, open Settings → **Connect over Wi-Fi / LAN** and enter the IP and PIN.
 

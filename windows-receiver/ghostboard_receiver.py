@@ -83,9 +83,8 @@ def local_addresses():
     return sorted({a[4][0] for a in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)
                    if not a[4][0].startswith("127.")})
 
-def serve(pin, stop_event=None, on_error=print):
+def serve(pin, stop_event=None, on_error=print, on_client=None):
     server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     try:
         server.bind(("0.0.0.0", PORT)); server.listen(5); server.settimeout(1)
     except OSError:
@@ -98,23 +97,27 @@ def serve(pin, stop_event=None, on_error=print):
             except OSError:
                 if stop_event is not None and stop_event.is_set(): break
                 raise
-            threading.Thread(target=serve_client, args=(conn, address, pin, on_error), daemon=True).start()
+            threading.Thread(target=serve_client, args=(conn, address, pin, on_error, on_client), daemon=True).start()
     finally:
         server.close()
 
-def serve_client(conn, address, pin, on_error=print):
+def serve_client(conn, address, pin, on_error=print, on_client=None):
+    registered = False
     try:
         stream = conn.makefile("r", encoding="utf-8")
         first = json.loads(stream.readline())
         if first.get("type") != "auth" or not secrets.compare_digest(str(first.get("pin", "")), pin):
             conn.sendall(b'{"ok":false}\n'); return
         conn.sendall(b'{"ok":true}\n')
+        registered = True
+        if on_client: on_client(True)
         for line in stream:
             try: handle(json.loads(line))
             except (ValueError, KeyError, TypeError, json.JSONDecodeError) as exc: on_error(f"Ignored invalid event: {exc}")
     except (ConnectionError, OSError, json.JSONDecodeError) as exc:
         on_error(f"Client disconnected: {exc}")
     finally:
+        if registered and on_client: on_client(False)
         release_all(); conn.close()
 
 def main():
