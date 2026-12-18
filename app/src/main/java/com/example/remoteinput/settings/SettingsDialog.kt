@@ -16,6 +16,7 @@ class SettingsDialog(
     private val isConnected: Boolean,
     private val isPortrait: Boolean,
     private val onConnect: () -> Unit,
+    private val onWifiConnect: () -> Unit,
     private val onDisconnect: () -> Unit,
     private val onThemeChanged: (AppTheme) -> Unit,
     private val onTrackpadPositionChanged: (Boolean) -> Unit,
@@ -73,6 +74,10 @@ class SettingsDialog(
                 dismiss()
             })
         }
+        container.addView(makeButton("Connect over Wi-Fi / LAN", theme.accent, theme) {
+            onWifiConnect()
+            dismiss()
+        })
 
         container.addView(makeDivider(theme))
 

@@ -32,6 +32,7 @@ import com.example.remoteinput.settings.SettingsManager
 import com.example.remoteinput.ui.CompactKeyboardView
 import com.example.remoteinput.ui.HidKeyMapper
 import com.example.remoteinput.ui.TrackpadView
+import com.example.remoteinput.network.LanInputClient
 
 class MainActivity : AppCompatActivity() {
 
@@ -40,6 +41,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private lateinit var hidManager: BluetoothHidManager
+    private val lanClient = LanInputClient()
     private lateinit var settings: SettingsManager
     private lateinit var trackpadView: TrackpadView
     private lateinit var keyboardView: CompactKeyboardView
@@ -223,7 +225,7 @@ class MainActivity : AppCompatActivity() {
         keyboardView.applyTheme(theme)
 
         // Update status dot color based on connection state
-        if (hidManager.isConnected) {
+        if (hidManager.isConnected || lanClient.isConnected) {
             statusDot.setBackgroundColor(getColor(R.color.status_connected))
         } else {
             statusDot.setBackgroundColor(getColor(R.color.status_disconnected))
@@ -341,19 +343,19 @@ class MainActivity : AppCompatActivity() {
     private fun setupTrackpad() {
         trackpadView.listener = object : TrackpadView.TrackpadListener {
             override fun onMove(dx: Int, dy: Int) {
-                hidManager.sendMouseMove(dx, dy)
+                if (lanClient.isConnected) lanClient.send("mouse_move", "dx" to dx, "dy" to dy) else hidManager.sendMouseMove(dx, dy)
             }
 
             override fun onTap() {
-                hidManager.sendMouseClick(1)
+                if (lanClient.isConnected) lanClient.send("mouse_click", "button" to 1) else hidManager.sendMouseClick(1)
             }
 
             override fun onTwoFingerTap() {
-                hidManager.sendMouseClick(2)
+                if (lanClient.isConnected) lanClient.send("mouse_click", "button" to 2) else hidManager.sendMouseClick(2)
             }
 
             override fun onScroll(amount: Int) {
-                hidManager.sendScroll(amount)
+                if (lanClient.isConnected) lanClient.send("scroll", "amount" to amount) else hidManager.sendScroll(amount)
             }
         }
     }
@@ -361,15 +363,15 @@ class MainActivity : AppCompatActivity() {
     private fun setupKeyboard() {
         keyboardView.listener = object : CompactKeyboardView.KeyboardListener {
             override fun onKeyPress(modifier: Int, keyCode: Int) {
-                hidManager.sendKeyPress(modifier, keyCode)
+                if (lanClient.isConnected) lanClient.send("key_press", "modifier" to modifier, "key" to keyCode) else hidManager.sendKeyPress(modifier, keyCode)
             }
 
             override fun onKeyDown(modifier: Int, keyCode: Int) {
-                hidManager.sendKeyDown(modifier, keyCode)
+                if (lanClient.isConnected) lanClient.send("key_down", "modifier" to modifier, "key" to keyCode) else hidManager.sendKeyDown(modifier, keyCode)
             }
 
             override fun onKeyUp() {
-                hidManager.sendKeyUp()
+                if (lanClient.isConnected) lanClient.send("key_up") else hidManager.sendKeyUp()
             }
         }
     }
@@ -380,11 +382,11 @@ class MainActivity : AppCompatActivity() {
             val theme = settings.currentTheme
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
-                    hidManager.sendMouseButton(1, true)
+                    if (lanClient.isConnected) lanClient.send("mouse_button", "button" to 1, "pressed" to 1) else hidManager.sendMouseButton(1, true)
                     v.setBackgroundColor(theme.keyPressed)
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    hidManager.sendMouseButton(1, false)
+                    if (lanClient.isConnected) lanClient.send("mouse_button", "button" to 1, "pressed" to 0) else hidManager.sendMouseButton(1, false)
                     v.setBackgroundColor(theme.keyBg)
                 }
             }
@@ -395,11 +397,11 @@ class MainActivity : AppCompatActivity() {
             val theme = settings.currentTheme
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
-                    hidManager.sendMouseButton(2, true)
+                    if (lanClient.isConnected) lanClient.send("mouse_button", "button" to 2, "pressed" to 1) else hidManager.sendMouseButton(2, true)
                     v.setBackgroundColor(theme.keyPressed)
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    hidManager.sendMouseButton(2, false)
+                    if (lanClient.isConnected) lanClient.send("mouse_button", "button" to 2, "pressed" to 0) else hidManager.sendMouseButton(2, false)
                     v.setBackgroundColor(theme.keyBg)
                 }
             }
@@ -439,13 +441,21 @@ class MainActivity : AppCompatActivity() {
             val dialog = SettingsDialog(
                 context = this,
                 settings = settings,
-                isConnected = hidManager.isConnected,
+                isConnected = hidManager.isConnected || lanClient.isConnected,
                 isPortrait = isPortrait,
                 onConnect = {
-                    showDevicePicker()
+                    if (lanClient.isConnected) {
+                        lanClient.disconnect()
+                        statusText.text = getString(R.string.not_connected)
+                        statusDot.setBackgroundColor(getColor(R.color.status_disconnected))
+                    } else showDevicePicker()
                 },
+                onWifiConnect = { showWifiConnectDialog() },
                 onDisconnect = {
+                    lanClient.disconnect()
                     hidManager.disconnect()
+                    statusText.text = getString(R.string.not_connected)
+                    statusDot.setBackgroundColor(getColor(R.color.status_disconnected))
                 },
                 onThemeChanged = { theme ->
                     applyTheme(theme)
@@ -525,7 +535,8 @@ class MainActivity : AppCompatActivity() {
                     for (c in added) {
                         val event = HidKeyMapper.mapChar(c)
                         if (event != null) {
-                            hidManager.sendKeyPress(event.modifier, event.keyCode)
+                            if (lanClient.isConnected) lanClient.send("key_press", "modifier" to event.modifier, "key" to event.keyCode)
+                            else hidManager.sendKeyPress(event.modifier, event.keyCode)
                         }
                     }
                 }
@@ -543,11 +554,13 @@ class MainActivity : AppCompatActivity() {
             if (event.action == KeyEvent.ACTION_DOWN) {
                 when (keyCode) {
                     KeyEvent.KEYCODE_DEL -> {
-                        hidManager.sendKeyPress(0, CompactKeyboardView.HidKeyCodes.KEY_BACKSPACE)
+                        if (lanClient.isConnected) lanClient.send("key_press", "modifier" to 0, "key" to CompactKeyboardView.HidKeyCodes.KEY_BACKSPACE)
+                        else hidManager.sendKeyPress(0, CompactKeyboardView.HidKeyCodes.KEY_BACKSPACE)
                         true
                     }
                     KeyEvent.KEYCODE_ENTER -> {
-                        hidManager.sendKeyPress(0, CompactKeyboardView.HidKeyCodes.KEY_ENTER)
+                        if (lanClient.isConnected) lanClient.send("key_press", "modifier" to 0, "key" to CompactKeyboardView.HidKeyCodes.KEY_ENTER)
+                        else hidManager.sendKeyPress(0, CompactKeyboardView.HidKeyCodes.KEY_ENTER)
                         true
                     }
                     else -> false
@@ -595,6 +608,53 @@ class MainActivity : AppCompatActivity() {
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
+    }
+
+    private fun showWifiConnectDialog() {
+        val hostInput = EditText(this).apply {
+            hint = "PC IP address (e.g. 192.168.1.20)"
+            inputType = android.text.InputType.TYPE_CLASS_TEXT
+            setText(getPreferences(MODE_PRIVATE).getString("lan_host", ""))
+        }
+        val pinInput = EditText(this).apply {
+            hint = "6-digit PIN shown by Windows receiver"
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        }
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(48, 8, 48, 0)
+            addView(hostInput)
+            addView(pinInput)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Connect over Wi-Fi / LAN")
+            .setMessage("Run the GhostBoard Windows receiver on the same network, then enter its IP and PIN.")
+            .setView(form)
+            .setPositiveButton("Connect", null)
+            .setNegativeButton("Cancel", null)
+            .create().also { dialog ->
+                dialog.setOnShowListener {
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                        val host = hostInput.text.toString().trim()
+                        val pin = pinInput.text.toString().trim()
+                        if (host.isBlank() || pin.length != 6) {
+                            Toast.makeText(this, "Enter the PC IP and 6-digit PIN", Toast.LENGTH_SHORT).show()
+                            return@setOnClickListener
+                        }
+                        getPreferences(MODE_PRIVATE).edit().putString("lan_host", host).apply()
+                        statusText.text = "Connecting over Wi-Fi..."
+                        lanClient.connect(host, pin = pin) { ok, message ->
+                            runOnUiThread {
+                                statusText.text = message
+                                statusDot.setBackgroundColor(getColor(if (ok) R.color.status_connected else R.color.status_disconnected))
+                                if (!ok) Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+                            }
+                        }
+                        dialog.dismiss()
+                    }
+                }
+                dialog.show()
+            }
     }
 
     @Deprecated("Deprecated in Java")

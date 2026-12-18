@@ -18,6 +18,9 @@ out/
 .gradle/
 build/
 app/build/
+windows-receiver/.build-venv/
+windows-receiver/.build-work/
+.kotlin/
 
 # Local configuration file (sdk path, etc.)
 local.properties
@@ -33,3 +36,6 @@ Thumbs.db
 
 # Claude Code
 .claude/settings.local.json
+
+# Keep the handoff APK visible while ignoring other APK artifacts
+!release/GhostBoard-debug.apk

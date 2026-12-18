@@ -1,22 +1,23 @@
 # GhostBoard
 
-Use your Android phone as a wireless Bluetooth mouse trackpad and keyboard for your PC. No server, no drivers, no app needed on the PC side — your phone connects directly as a standard Bluetooth HID device.
+Use your Android phone as a wireless Bluetooth or Wi-Fi/LAN mouse trackpad and keyboard for your PC. Bluetooth connects directly as a standard HID device. Wi-Fi/LAN uses the included lightweight Windows receiver.
 
 Built for the couch, the bed, or anywhere you want to control your PC without reaching for a physical keyboard and mouse.
 
 <p align="center">
-  <img src="ChatGPT Image Jun 28, 2026, 07_49_05 PM.png" alt="GhostBoard Icon" width="200"/>
+  <img src="docs/assets/ghostboard-icon.png" alt="GhostBoard Icon" width="200"/>
 </p>
 
 ## Screenshots
 
 | Keyboard + Trackpad | Full Keyboard |
 |---|---|
-| ![Trackpad View](Screenshot_With_TP.jpg) | ![Keyboard View](Screenshot_With_KB.jpg) |
+| ![Trackpad View](docs/assets/screenshot-trackpad.jpg) | ![Keyboard View](docs/assets/screenshot-keyboard.jpg) |
 
 ## Features
 
 - **Bluetooth HID** — Connects directly to your PC as a standard keyboard and mouse. No companion app or server needed on the PC.
+- **Wi-Fi / LAN (Windows)** — Send mouse and keyboard input over your local network through the included Windows receiver. Both devices must be on the same network.
 - **Trackpad** — Single finger drag to move the mouse. Tap to left-click. Two-finger tap to right-click. Two-finger drag to scroll.
 - **Compact Keyboard** — Full QWERTY layout with numbers, symbols, modifiers (Shift, Ctrl, Alt, Win), arrow keys, Esc, Tab, Enter, Backspace, and Delete.
 - **Dedicated Mouse Buttons** — Left and right click buttons at the bottom of the trackpad. Hold left click and drag on the trackpad to move windows.
@@ -32,10 +33,21 @@ Built for the couch, the bed, or anywhere you want to control your PC without re
 
 - Android 9+ (API 28) — required for the Bluetooth HID Device API
 - A PC with Bluetooth that supports HID input devices (most do)
+- For Wi-Fi/LAN: Windows 10/11 PC; use the standalone receiver EXE
 
 ## Setup
 
-1. **Download the APK** — Grab the latest APK from the [Releases](https://github.com/ToxicOrca/ghostboard-android-bluetooth-mouse-keyboard/releases) page. Transfer it to your phone and install (you may need to enable "Install from unknown sources" in your phone's settings).
+### Wi-Fi / LAN on Windows
+
+1. Copy and open [GhostBoardReceiver.exe](release/GhostBoardReceiver.exe) on the PC. It runs from the tray without installing Python.
+2. Open its tray menu → **Show connection details** to see the PC's local IP and six-digit PIN.
+3. In GhostBoard, open Settings → **Connect over Wi-Fi / LAN** and enter the IP and PIN.
+
+Use the tray menu's **Start with Windows** option to launch it automatically after sign-in. See [windows-receiver/README.md](windows-receiver/README.md) for details and build instructions.
+
+### Bluetooth
+
+1. **Install the APK** — Copy [GhostBoard-debug.apk](release/GhostBoard-debug.apk) to your phone and install it. Android may ask you to allow installs from that file manager.
 
    Or build it yourself:
    ```
@@ -59,15 +71,14 @@ GhostBoard uses Android's [BluetoothHidDevice](https://developer.android.com/ref
 
 ## Project Structure
 
+```text
+app/                  Android app module (Kotlin source, resources, manifest)
+windows-receiver/     Windows tray receiver source and EXE build script
+docs/assets/          App icon and README screenshots
+release/              Ready-to-install APK and standalone Windows EXE
 ```
-app/src/main/java/com/example/remoteinput/
-  MainActivity.kt              — Main activity, UI setup, connection flow
-  bluetooth/
-    BluetoothHidManager.kt      — Bluetooth HID registration, connection, report sending
-  ui/
-    TrackpadView.kt             — Touch trackpad with move, tap, scroll, two-finger gestures
-    CompactKeyboardView.kt      — Custom-drawn QWERTY keyboard with HID keycodes
-```
+
+Gradle writes its APK to `app/build/outputs/apk/debug/app-debug.apk`; the copy in `release/` is provided for easier access.
 
 ## Credits
 
